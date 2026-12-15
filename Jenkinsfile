@@ -37,7 +37,8 @@ pipeline {
         stage('Deploy') {
             steps {
                 sh '''
-                    for (NODE in mlops mlops-m02 mlops-m03); do
+                    for NODE in mlops mlops-m02 mlops-m03
+                    do
                     docker save "$IMAGE" | docker exec -i "$NODE" ctr -n k8s.io images import -
                     done
                     sed "s|fraud-api:latest|$IMAGE|" k8s/replicaset.yaml | kubectl apply -f -
