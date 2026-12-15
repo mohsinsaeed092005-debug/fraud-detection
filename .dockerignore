@@ -1,0 +1,9 @@
+.venv
+mlruns
+mlflow.db
+data
+creditcard.csv
+creditcard.csv.zip
+fraud-detection-kaggle
+terraform
+.git
