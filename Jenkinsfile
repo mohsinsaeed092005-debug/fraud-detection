@@ -37,7 +37,7 @@ pipeline {
         stage('Deploy') {
             steps {
                 sh '''
-                    docker save $IMAGE | docker exec -i minikube docker load
+                    minikube -p mlops image load $IMAGE
                     sed "s|fraud-api:latest|$IMAGE|" k8s/replicaset.yaml | kubectl apply -f -
                     kubectl delete pods -n fraud -l app=fraud-api
                     sleep 10
