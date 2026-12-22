@@ -21,6 +21,32 @@ function Test-ProjectMlflow {
     }
 }
 
+Write-Host 'Checking Docker Desktop...'
+$dockerOutput = & docker.exe info --format '{{.ServerVersion}}' 2>$null
+$dockerReady = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($dockerOutput -join '').Trim()))
+if (-not $dockerReady) {
+    $dockerDesktop = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe'
+    if (-not (Test-Path $dockerDesktop)) {
+        throw "Docker Desktop was not found at $dockerDesktop. Start or install Docker Desktop, then rerun this launcher."
+    }
+    if (-not (Get-Process -Name 'Docker Desktop' -ErrorAction SilentlyContinue)) {
+        Start-Process -FilePath $dockerDesktop
+    }
+
+    $deadline = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 3
+        $dockerOutput = & docker.exe info --format '{{.ServerVersion}}' 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($dockerOutput -join '').Trim())) {
+            $dockerReady = $true
+            break
+        }
+    }
+    if (-not $dockerReady) {
+        throw 'Docker Desktop did not become ready within 3 minutes. Open Docker Desktop, wait for it to finish starting, and rerun this launcher.'
+    }
+}
+
 Write-Host 'Starting the existing WSL Minikube and MLOps services...'
 & wsl.exe --distribution $wslDistro --exec bash $wslBootstrap
 if ($LASTEXITCODE -ne 0) {

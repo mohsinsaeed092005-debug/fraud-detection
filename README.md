@@ -18,7 +18,7 @@ Open `http://localhost:8000/docs` to submit a prediction. The API accepts 30 num
 
 ## One-click start on Windows with WSL
 
-`Start-MLOps.ps1` starts the existing `mlops` Minikube profile in the WSL `Ubuntu` distro, applies the Grafana and Prometheus manifests, waits for the API and monitoring pods, restores the local port forwards, starts Jenkins if it is stopped, and starts MLflow with this project's `mlflow.db` if needed. It then opens the API docs, MLflow, Prometheus, Grafana, and Jenkins in the browser.
+`Start-MLOps.ps1` starts Docker Desktop if needed and waits for it to be ready. It then starts the existing `mlops` Minikube profile in the WSL `Ubuntu` distro, applies the Grafana and Prometheus manifests, waits for the API and monitoring pods, restores the local port forwards, starts Jenkins if it is stopped, and starts MLflow with this project's `mlflow.db` if needed. Finally, it opens the API docs, MLflow, Prometheus, Grafana, and Jenkins in the browser.
 
 Run it from PowerShell in the project folder:
 
