@@ -6,8 +6,12 @@ $wslBootstrap = '/mnt/c/FRAUD-DETECTION/scripts/start-wsl-mlops.sh'
 
 function Test-HttpEndpoint {
     param([Parameter(Mandatory)][string] $Uri)
-    & curl.exe --noproxy '*' --silent --show-error --fail --output NUL --max-time 4 $Uri 2>$null
-    return ($LASTEXITCODE -eq 0)
+    try {
+        $response = Invoke-WebRequest -UseBasicParsing -Uri $Uri -TimeoutSec 4
+        return ($response.StatusCode -ge 200 -and $response.StatusCode -lt 400)
+    } catch {
+        return $false
+    }
 }
 
 function Test-ProjectMlflow {
