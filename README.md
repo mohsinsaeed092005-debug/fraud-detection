@@ -16,6 +16,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Open `http://localhost:8000/docs` to submit a prediction. The API accepts 30 numbers in this order: `Time`, `V1` through `V28`, `Amount`. Training creates `model/model.pkl` and the example requests `model/fraud.json` and `model/normal.json`.
 
+The API exports both `fraud_predictions_total{result="Fraudulent"}` and `fraud_predictions_total{result="Legitimate"}` from startup, with an initial value of `0`. The counters increase as predictions are made and reset when an API pod restarts.
+
 ## One-click start on Windows with WSL
 
 `Start-MLOps.ps1` starts Docker Desktop if needed and waits for it to be ready. It then starts the existing `mlops` Minikube profile in the WSL `Ubuntu` distro, applies the Grafana and Prometheus manifests, waits for the API and monitoring pods, restores the local port forwards, starts Jenkins if it is stopped, and starts MLflow with this project's `mlflow.db` if needed. Finally, it opens the API docs, MLflow, Prometheus, Grafana, and Jenkins in the browser.

@@ -9,6 +9,9 @@ app = FastAPI(title="Real-Time Fraud Detection API")
 model = joblib.load("model/model.pkl")
 
 PREDICTIONS = Counter("fraud_predictions_total", "Number of predictions", ["result"])
+# Export both result series at zero immediately, including after a pod restart.
+PREDICTIONS.labels(result="Fraudulent")
+PREDICTIONS.labels(result="Legitimate")
 LATENCY = Histogram("fraud_prediction_seconds", "Time taken by one prediction")
 
 
