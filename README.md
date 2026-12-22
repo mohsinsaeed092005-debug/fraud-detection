@@ -16,16 +16,50 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Open `http://localhost:8000/docs` to submit a prediction. The API accepts 30 numbers in this order: `Time`, `V1` through `V28`, `Amount`. Training creates `model/model.pkl` and the example requests `model/fraud.json` and `model/normal.json`.
 
+## One-click start on Windows with WSL
+
+`Start-MLOps.ps1` starts the existing `mlops` Minikube profile in the WSL `Ubuntu` distro, applies the Grafana and Prometheus manifests, waits for the API and monitoring pods, restores the local port forwards, starts Jenkins if it is stopped, and starts MLflow with this project's `mlflow.db` if needed. It then opens the API docs, MLflow, Prometheus, Grafana, and Jenkins in the browser.
+
+Run it from PowerShell in the project folder:
+
+```powershell
+cd C:\FRAUD-DETECTION
+powershell -ExecutionPolicy Bypass -File .\Start-MLOps.ps1
+```
+
+The launcher uses ports `8000` (API), `5001` (MLflow), `9091` (Prometheus), `3000` (Grafana), and `8080` (Jenkins). If Jenkins needs to start, WSL may ask for your sudo password. In Jenkins, open the existing `fraud-detection` job and choose **Build Now** to run the pipeline.
+
+### If port 8000 is already in use on Windows
+
+The API may already be running. Open `http://localhost:8000/docs` first. If the page does not load, find the process listening on port 8000 and inspect its command before stopping it:
+
+```powershell
+$connection = Get-NetTCPConnection -LocalPort 8000 -State Listen
+$connection | ForEach-Object {
+    Get-CimInstance Win32_Process -Filter "ProcessId = $($_.OwningProcess)" |
+        Select-Object ProcessId, CommandLine
+}
+```
+
+If the listed process is an old Fraud Detection API instance, stop it using its process ID, then start the API again:
+
+```powershell
+Stop-Process -Id <PID>
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Replace `<PID>` with the `ProcessId` shown above. Keep the terminal running while using the API; press `Ctrl+C` there when you want to stop it.
+
 Open another terminal in the project folder and activate `.venv` to run MLflow:
 
 ```powershell
 cd C:\FRAUD-DETECTION
 .\.venv\Scripts\Activate.ps1
-mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+.\.venv\Scripts\mlflow.exe server --backend-store-uri sqlite:///C:/FRAUD-DETECTION/mlflow.db --host 127.0.0.1 --port 5001 --workers 1
 ```
 
-Open `http://localhost:5000` to view the experiment. The dataset is ignored by Git; provide a separate copy to Jenkins at `/var/lib/jenkins/data/creditcard.csv` before its first build.
+Open `http://localhost:5001` to view the experiment. The dataset is ignored by Git; provide a separate copy to Jenkins at `/var/lib/jenkins/data/creditcard.csv` before its first build.
 
-## Guide steps requiring Linux or external services
+## Deployment guide
 
-The supplied guide targets Ubuntu/WSL and expects Docker, kubectl, Minikube, Terraform, Jenkins, a GitHub repository, and a Kubernetes cluster. These deployment steps cannot run from this Windows setup until those tools and services are available. For WSL, the project path is `/mnt/c/FRAUD-DETECTION`; keep all commands in that project directory.
+The deployment guide targets Ubuntu/WSL and uses Docker, kubectl, Minikube, Terraform, Jenkins, and a GitHub repository. This Windows setup runs the Kubernetes and Jenkins commands inside WSL Ubuntu; the project path there is `/mnt/c/FRAUD-DETECTION`.

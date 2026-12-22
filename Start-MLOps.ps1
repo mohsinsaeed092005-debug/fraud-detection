@@ -1,0 +1,80 @@
+$ErrorActionPreference = 'Stop'
+
+$projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$wslDistro = 'Ubuntu'
+$wslBootstrap = '/mnt/c/FRAUD-DETECTION/scripts/start-wsl-mlops.sh'
+
+function Test-HttpEndpoint {
+    param([Parameter(Mandatory)][string] $Uri)
+    & curl.exe --noproxy '*' --silent --show-error --fail --output NUL --max-time 4 $Uri 2>$null
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Test-ProjectMlflow {
+    param([Parameter(Mandatory)][string] $Uri)
+    try {
+        $result = Invoke-RestMethod -Method Post -Uri "$Uri/ajax-api/2.0/mlflow/experiments/search" `
+            -ContentType 'application/json' -Body '{"max_results":100}' -TimeoutSec 5
+        return (@($result.experiments | Where-Object name -eq 'fraud-detection').Count -gt 0)
+    } catch {
+        return $false
+    }
+}
+
+Write-Host 'Starting the existing WSL Minikube and MLOps services...'
+& wsl.exe --distribution $wslDistro --exec bash $wslBootstrap
+if ($LASTEXITCODE -ne 0) {
+    throw "WSL startup failed. Check the message above, then rerun this launcher."
+}
+
+$mlflowPort = 5001
+$mlflowUri = "http://127.0.0.1:$mlflowPort"
+if (-not (Test-ProjectMlflow $mlflowUri)) {
+    if (Test-HttpEndpoint "$mlflowUri/health") {
+        $mlflowPort = 5002
+        $mlflowUri = "http://127.0.0.1:$mlflowPort"
+    }
+
+    $mlflowExe = Join-Path $projectRoot '.venv\Scripts\mlflow.exe'
+    if (-not (Test-Path $mlflowExe)) {
+        throw "MLflow was not found at $mlflowExe. Activate .venv and install requirements.txt first."
+    }
+
+    $dbPath = (Join-Path $projectRoot 'mlflow.db').Replace('\', '/')
+    $stdoutPath = Join-Path $env:TEMP 'fraud-detection-mlflow.out.log'
+    $stderrPath = Join-Path $env:TEMP 'fraud-detection-mlflow.err.log'
+    Start-Process -FilePath $mlflowExe `
+        -ArgumentList @('server', '--backend-store-uri', "sqlite:///$dbPath", '--host', '127.0.0.1', '--port', "$mlflowPort", '--workers', '1') `
+        -WorkingDirectory $projectRoot -WindowStyle Hidden `
+        -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath | Out-Null
+
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and -not (Test-ProjectMlflow $mlflowUri)) {
+        Start-Sleep -Seconds 2
+    }
+    if (-not (Test-ProjectMlflow $mlflowUri)) {
+        throw "MLflow did not become ready. See $stderrPath"
+    }
+}
+
+$wslIpOutput = (& wsl.exe --distribution $wslDistro --exec hostname -I) -join ' '
+$wslIp = ($wslIpOutput -split '\s+' | Where-Object { $_ } | Select-Object -First 1)
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($wslIp)) {
+    throw 'Could not get the WSL IP address for Jenkins.'
+}
+
+$urls = @(
+    'http://localhost:8000/docs',
+    $mlflowUri,
+    'http://localhost:9091',
+    'http://localhost:3000',
+    "http://${wslIp}:8080"
+)
+
+Write-Host 'Opening Fraud API, MLflow, Prometheus, Grafana, and Jenkins...'
+foreach ($url in $urls) {
+    Start-Process $url
+}
+
+Write-Host ''
+Write-Host 'All services are ready. The fraud-detection Jenkins job is available in Jenkins.'
