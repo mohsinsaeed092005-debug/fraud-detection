@@ -71,6 +71,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $mlflowPort = 5001
 $mlflowUri = "http://127.0.0.1:$mlflowPort"
+Write-Host "Checking the fraud-detection MLflow store at $mlflowUri..."
 if (-not (Test-ProjectMlflow $mlflowUri)) {
     if (Test-HttpEndpoint "$mlflowUri/health") {
         $mlflowPort = 5002
@@ -85,12 +86,14 @@ if (-not (Test-ProjectMlflow $mlflowUri)) {
     $dbPath = (Join-Path $projectRoot 'mlflow.db').Replace('\', '/')
     $stdoutPath = Join-Path $env:TEMP 'fraud-detection-mlflow.out.log'
     $stderrPath = Join-Path $env:TEMP 'fraud-detection-mlflow.err.log'
+    Write-Host "Starting MLflow on port $mlflowPort..."
     Start-Process -FilePath $mlflowExe `
         -ArgumentList @('server', '--backend-store-uri', "sqlite:///$dbPath", '--host', '127.0.0.1', '--port', "$mlflowPort", '--workers', '1') `
         -WorkingDirectory $projectRoot -WindowStyle Hidden `
         -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath | Out-Null
 
     $deadline = (Get-Date).AddSeconds(60)
+    Write-Host 'Waiting for MLflow to load the project experiment...'
     while ((Get-Date) -lt $deadline -and -not (Test-ProjectMlflow $mlflowUri)) {
         Start-Sleep -Seconds 2
     }
@@ -98,6 +101,7 @@ if (-not (Test-ProjectMlflow $mlflowUri)) {
         throw "MLflow did not become ready. See $stderrPath"
     }
 }
+Write-Host "MLflow is ready at $mlflowUri."
 
 $wslIpOutput = (& wsl.exe --distribution $wslDistro --exec hostname -I) -join ' '
 $wslIp = ($wslIpOutput -split '\s+' | Where-Object { $_ } | Select-Object -First 1)
@@ -114,8 +118,14 @@ $urls = @(
 )
 
 Write-Host 'Opening Fraud API, MLflow, Prometheus, Grafana, and Jenkins...'
+$browser = Join-Path $env:WINDIR 'explorer.exe'
 foreach ($url in $urls) {
-    Start-Process $url
+    Write-Host "Opening $url"
+    try {
+        Start-Process -FilePath $browser -ArgumentList $url -WindowStyle Hidden -ErrorAction Stop | Out-Null
+    } catch {
+        Write-Warning "Windows did not open $url automatically. Open it manually in your browser."
+    }
 }
 
 Write-Host ''
