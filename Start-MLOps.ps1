@@ -25,9 +25,21 @@ function Test-ProjectMlflow {
     }
 }
 
+function Get-DockerServerVersion {
+    try {
+        $output = @(& docker.exe info --format '{{.ServerVersion}}' 2>&1)
+        if ($LASTEXITCODE -eq 0) {
+            return ($output -join '').Trim()
+        }
+    } catch {
+        return $null
+    }
+    return $null
+}
+
 Write-Host 'Checking Docker Desktop...'
-$dockerOutput = & docker.exe info --format '{{.ServerVersion}}' 2>$null
-$dockerReady = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($dockerOutput -join '').Trim()))
+$dockerVersion = Get-DockerServerVersion
+$dockerReady = -not [string]::IsNullOrWhiteSpace($dockerVersion)
 if (-not $dockerReady) {
     $dockerDesktop = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe'
     if (-not (Test-Path $dockerDesktop)) {
@@ -40,8 +52,8 @@ if (-not $dockerReady) {
     $deadline = (Get-Date).AddMinutes(3)
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
-        $dockerOutput = & docker.exe info --format '{{.ServerVersion}}' 2>$null
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($dockerOutput -join '').Trim())) {
+        $dockerVersion = Get-DockerServerVersion
+        if (-not [string]::IsNullOrWhiteSpace($dockerVersion)) {
             $dockerReady = $true
             break
         }
